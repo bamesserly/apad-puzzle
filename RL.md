@@ -1,16 +1,22 @@
-# Reinforcement Learning Approach (historical)
+# Reinforcement Learning Approach
 
-RL was the first approach tried on this puzzle and was eventually
-abandoned: RL is a poor match for a deterministic, exactly-solvable
-combinatorial puzzle. See `research_notes.md` (2026-01-13 entry) for
-the full post-mortem, and the rest of that file for the detailed,
-chronological account of what was tried. Current work has moved to
-TRM -- see `trm_plan.md`.
+RL was the first approach tried on this puzzle. The DQN / plain
+Masked PPO / solver-assisted / curriculum-learning approaches below
+are historical and abandoned -- see `research_notes.md` (2026-01-13
+entry) for the post-mortem, and the rest of that file for the
+detailed, chronological account of what was tried.
+
+That post-mortem was specifically about those approaches (external
+solved-board data, or the solver used as a reward oracle) plateauing.
+Pure self-play + a learned value/policy net guiding search (AlphaZero
+/ DeepCube-style, no external solutions involved) is a separate,
+active track -- see `selfplay_mcts_plan.md`. Also active: TRM, a
+supervised approach -- see `trm_plan.md`.
 
 This doc keeps the RL-specific strategy notes and setup instructions
 out of the main README.
 
-## Strategy
+## Strategy (historical: DQN / Masked PPO / curriculum)
 
 Place random moves, mask invalid moves from the action space, and
 train with Masked PPO.

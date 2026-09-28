@@ -18,6 +18,17 @@ PIECES = {
 }
 
 
+def orientations_for_piece(piece_name: str) -> list[tuple[int, int]]:
+    """Unique (chirality, rotation) pairs for a piece, symmetric dupes dropped."""
+    return [
+        (c, r)
+        for c in range(2)
+        if not (c == 1 and piece_name == "R")
+        for r in range(4)
+        if not (r >= 2 and piece_name in ("R", "Z", "C"))
+    ]
+
+
 @lru_cache(maxsize=128)
 def _compute_piece_coords(piece_name, chirality, rotation):
     """Cached computation of piece coordinates after transformations.
@@ -436,15 +447,10 @@ class APADEnv(gym.Env):
         This is the single source of truth for valid placement iteration,
         used by both backtracking (direct placements) and RL (action masks).
         """
-        for chirality in range(2):
-            if self.piece_names[piece_id] == "R" and chirality == 1:
-                continue
-            for rotation in range(4):
-                if self.piece_names[piece_id] in ["R", "Z", "C"] and rotation >= 2:
-                    continue
-                for position in range(43):
-                    if self._is_valid_placement(piece_id, chirality, rotation, position):
-                        yield (chirality, rotation, position)
+        for chirality, rotation in orientations_for_piece(self.piece_names[piece_id]):
+            for position in range(43):
+                if self._is_valid_placement(piece_id, chirality, rotation, position):
+                    yield (chirality, rotation, position)
 
     def get_valid_placements(self, piece_id):
         """Get list of valid (chirality, rotation, position) tuples for a piece.
