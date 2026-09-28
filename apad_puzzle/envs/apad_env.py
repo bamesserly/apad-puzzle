@@ -214,12 +214,17 @@ class APADEnv(gym.Env):
         )
 
     def load_state(self, state):
-        """Restore state including cached action mask."""
+        """Restore state including cached action mask.
+
+        Copies defensively: a saved state may be loaded more than once (e.g.
+        MCTS re-rooting for each simulation), so later mutations to self.grid
+        must not corrupt the saved arrays.
+        """
         grid, remaining_pieces, episode_reward, cached_mask = state
-        self.grid = grid
-        self.remaining_pieces = remaining_pieces
+        self.grid = grid.copy()
+        self.remaining_pieces = remaining_pieces.copy()
         self.episode_reward = episode_reward
-        self._cached_action_masks = cached_mask
+        self._cached_action_masks = cached_mask.copy() if cached_mask is not None else None
 
     def set_date(self, mon, day):
         self.mon = mon
