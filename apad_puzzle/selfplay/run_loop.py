@@ -186,4 +186,9 @@ def run_loop(
 
 
 if __name__ == "__main__":
-    run_loop()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--resume_from", default=None, help="checkpoint path, e.g. checkpoints/selfplay/latest.pt")
+    args = parser.parse_args()
+    run_loop(resume_from=args.resume_from)
