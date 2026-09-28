@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch.utils.tensorboard import SummaryWriter
 
 from apad_puzzle.envs.apad_env import APADEnv
 from apad_puzzle.selfplay.action_space import N_ACTIONS
@@ -27,6 +28,7 @@ from apad_puzzle.selfplay.train import train_step
 
 CHECKPOINT_PATH = Path("checkpoints/selfplay/latest.pt")
 LOG_PATH = Path("logs/selfplay_run.csv")
+TENSORBOARD_DIR = Path("logs/tensorboard")
 
 
 def _worker_init() -> None:
@@ -84,6 +86,7 @@ def run_loop(
     log_writer = csv.writer(log_file)
     if not resume_from:
         log_writer.writerow(["iteration", "buffer_size", "loss", "eval_win", "win_rate", "elapsed_s"])
+    tb_writer = SummaryWriter(log_dir=str(TENSORBOARD_DIR))
 
     start_time = time.time()
     with mp.Pool(n_workers, initializer=_worker_init) as pool:
@@ -123,11 +126,16 @@ def run_loop(
                 [iteration, len(buffer), f"{np.mean(losses):.4f}", won, f"{win_rate:.3f}", f"{elapsed:.1f}"]
             )
             log_file.flush()
+            tb_writer.add_scalar("loss", np.mean(losses), iteration)
+            tb_writer.add_scalar("eval_win", float(won), iteration)
+            tb_writer.add_scalar("win_rate", win_rate, iteration)
+            tb_writer.add_scalar("buffer_size", len(buffer), iteration)
 
             if (iteration + 1) % checkpoint_every == 0:
                 save_checkpoint(network, optimizer, iteration)
 
     log_file.close()
+    tb_writer.close()
     return network
 
 
