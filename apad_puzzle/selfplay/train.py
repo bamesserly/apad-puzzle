@@ -22,8 +22,15 @@ def train_step(
     remaining_batch: np.ndarray,  # (batch, 8)
     pi_batch: np.ndarray,  # (batch, N_ACTIONS)
     z_batch: np.ndarray,  # (batch,)
-) -> float:
-    """One gradient step over a batch; returns the scalar loss."""
+) -> tuple[float, float, float]:
+    """One gradient step over a batch; returns (loss, policy_loss, value_loss).
+
+    Kept separate because they're differently scaled: policy_loss is
+    cross-entropy in nats (floor depends on how spread-out pi is), value_loss
+    is MSE bounded in [0, 1] (0.25 = a coin-flip guess) -- summed into one
+    "loss" for the optimizer, but that combined number isn't itself
+    interpretable, so callers should track the two separately too.
+    """
     grid_t = torch.from_numpy(grid_batch)
     remaining_t = torch.from_numpy(remaining_batch)
     pi_t = torch.from_numpy(pi_batch)
@@ -39,4 +46,4 @@ def train_step(
     loss.backward()
     optimizer.step()
 
-    return loss.item()
+    return loss.item(), policy_loss.item(), value_loss.item()

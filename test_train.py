@@ -17,7 +17,7 @@ def test_train_step_reduces_loss_on_one_example():
     z_batch = np.array([1.0], dtype=np.float32)
 
     losses = [
-        train_step(net, optimizer, grid_batch, remaining_batch, pi_batch, z_batch)
+        train_step(net, optimizer, grid_batch, remaining_batch, pi_batch, z_batch)[0]
         for _ in range(50)
     ]
 
