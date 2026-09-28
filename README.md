@@ -38,21 +38,13 @@ Each piece has a bool chirality state and 4 rotation states
 
 ### Environment
 
-Create the conda environment from `environment.yml`:
+Create the conda environment from `environment.yml` (this is the one
+source of truth for the `rl` env -- recreate it here rather than
+hand-rolling dependencies):
 
 ```bash
 conda env create -f environment.yml
 conda activate rl
-```
-
-Or manually:
-
-```bash
-conda create --name rl python=3.10
-conda activate rl
-conda install pytorch torchvision torchaudio -c pytorch
-conda install swig
-pip install stable-baselines3 sb3-contrib gymnasium[all] tensorboard jupyter matplotlib scipy numpy pandas
 ```
 
 ### Install Package
@@ -61,6 +53,13 @@ Install the project in editable mode for clean imports:
 
 ```bash
 pip install -e .
+```
+
+### Verify
+
+```bash
+python -c "from apad_puzzle.envs.apad_env import APADEnv; APADEnv().reset(); print('OK')"
+pytest -m "not slow"
 ```
 
 ### Pre-commit Hooks
