@@ -52,6 +52,15 @@ def random_date() -> tuple[int, int]:
     return random.randint(1, 12), random.randint(1, 31)
 
 
+def next_run_name() -> str:
+    """Auto-incrementing, timestamped run id -- each launch gets its own
+    TensorBoard subfolder under TENSORBOARD_DIR, so restarts (e.g. after
+    changing hyperparameters) show up as separate, comparable, labeled runs
+    instead of blurring into one."""
+    existing = list(TENSORBOARD_DIR.glob("run*")) if TENSORBOARD_DIR.exists() else []
+    return f"run{len(existing) + 1:03d}_{time.strftime('%m%d-%H%M%S')}"
+
+
 def save_checkpoint(
     network: PolicyValueNet, optimizer: torch.optim.Optimizer, iteration: int, path: Path
 ) -> None:
@@ -109,7 +118,9 @@ def run_loop(
                 "win_rate", "iter_s", "elapsed_s",
             ]
         )
-    tb_writer = SummaryWriter(log_dir=str(TENSORBOARD_DIR))
+    run_name = next_run_name()
+    print(f"tensorboard run: {run_name}")
+    tb_writer = SummaryWriter(log_dir=str(TENSORBOARD_DIR / run_name))
 
     start_time = time.time()
     with mp.Pool(n_workers, initializer=_worker_init) as pool:
