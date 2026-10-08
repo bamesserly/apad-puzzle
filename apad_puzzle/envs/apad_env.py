@@ -23,9 +23,9 @@ def orientations_for_piece(piece_name: str) -> list[tuple[int, int]]:
     return [
         (c, r)
         for c in range(2)
-        if not (c == 1 and piece_name == "R")
+        if not (c == 1 and piece_name in ("R", "C", "L"))
         for r in range(4)
-        if not (r >= 2 and piece_name in ("R", "Z", "C"))
+        if not (r >= 2 and piece_name in ("R", "Z"))
     ]
 
 

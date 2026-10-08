@@ -3,7 +3,13 @@ import pytest
 from gymnasium.utils.env_checker import check_env
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-from apad_puzzle.envs.apad_env import APADEnv, has_islands
+from apad_puzzle.envs.apad_env import (
+    PIECES,
+    APADEnv,
+    _compute_piece_coords,
+    has_islands,
+    orientations_for_piece,
+)
 from apad_puzzle.envs.curriculum_env import CurriculumAPADEnv
 from apad_puzzle.resources.solutions_4_14 import SOLUTIONS
 from apad_puzzle.training_utils import CurriculumProgressionCallback
@@ -659,3 +665,16 @@ class TestCurriculumProgression:
         # Should stay at level 7 (max)
         current_level = vec_env.get_attr("pieces_remaining")[0]
         assert current_level == 7, f"Expected level 7 (max), got {current_level}"
+
+
+@pytest.mark.parametrize("name", PIECES)
+def test_orientations_for_piece_exactly_distinct(name):
+    """Kept orientations = every distinct shape, once (C was missing 2, L doubled)."""
+
+    def shape(c, r):
+        coords = np.array(_compute_piece_coords(name, c, r))
+        return tuple(sorted(map(tuple, coords - coords.min(0))))
+
+    kept = [shape(c, r) for c, r in orientations_for_piece(name)]
+    assert len(kept) == len(set(kept))
+    assert set(kept) == {shape(c, r) for c in range(2) for r in range(4)}

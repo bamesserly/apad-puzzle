@@ -5,8 +5,8 @@ from apad_puzzle.selfplay.action_space import N_ACTIONS, RAW_ACTION
 
 
 def test_size_matches_manual_count():
-    # 5 pieces x 8 orientations + R(2) + Z(4) + C(4), x 43 positions.
-    assert N_ACTIONS == (5 * 8 + 2 + 4 + 4) * 43
+    # 4 pieces x 8 orientations + R(2) + Z(4) + C(4) + L(4), x 43 positions.
+    assert N_ACTIONS == (4 * 8 + 2 + 4 + 4 + 4) * 43
 
 
 def test_raw_actions_unique():
