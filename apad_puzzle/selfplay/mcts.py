@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from apad_puzzle.envs.apad_env import APADEnv
-from apad_puzzle.selfplay.action_space import RAW_ACTION
+from apad_puzzle.selfplay.action_space import RAW_ACTION, mrv_mask
 from apad_puzzle.selfplay.network import PolicyValueNet, encode_obs, masked_policy
 
 
@@ -36,7 +36,7 @@ def select_child(node: Node, c_puct: float) -> tuple[int, Node]:
 
 
 def expand(node: Node, env: APADEnv, network: PolicyValueNet) -> float:
-    """First visit to a node: get policy/value from the network, create one child per legal action."""
+    """First visit to a node: get policy/value from the network, one child per MRV move."""
     grid_onehot, remaining = encode_obs(env)
     grid_t = torch.from_numpy(grid_onehot).unsqueeze(0)
     remaining_t = torch.from_numpy(remaining).unsqueeze(0)
@@ -44,7 +44,7 @@ def expand(node: Node, env: APADEnv, network: PolicyValueNet) -> float:
     with torch.no_grad():
         policy_logits, value = network(grid_t, remaining_t)
 
-    legal_mask = torch.from_numpy(env.action_masks()[RAW_ACTION])
+    legal_mask = torch.from_numpy(mrv_mask(env))
     policy = masked_policy(policy_logits.squeeze(0), legal_mask)
 
     for action in torch.nonzero(legal_mask).flatten().tolist():
@@ -52,6 +52,14 @@ def expand(node: Node, env: APADEnv, network: PolicyValueNet) -> float:
     node.expanded = True
 
     return value.item()
+
+
+def mrv_step(env: APADEnv, action: int) -> tuple[bool, bool]:
+    """env.step on a compact action -> (terminated, truncated), also truncating
+    on an MRV dead end (a cell or piece with no legal move left).
+    """
+    _, _, terminated, truncated, _ = env.step(int(RAW_ACTION[action]))
+    return terminated, truncated or (not terminated and not mrv_mask(env).any())
 
 
 def run_simulation(env: APADEnv, root: Node, network: PolicyValueNet, c_puct: float) -> bool:
@@ -68,7 +76,7 @@ def run_simulation(env: APADEnv, root: Node, network: PolicyValueNet, c_puct: fl
     while node.expanded:
         action, node = select_child(node, c_puct)
         path.append(node)
-        _, _, terminated, truncated, _ = env.step(int(RAW_ACTION[action]))
+        terminated, truncated = mrv_step(env, action)
         if terminated or truncated:
             break
 

@@ -1,5 +1,5 @@
 from apad_puzzle.envs.apad_env import APADEnv
-from apad_puzzle.selfplay.action_space import N_ACTIONS, RAW_ACTION
+from apad_puzzle.selfplay.action_space import N_ACTIONS, mrv_mask
 from apad_puzzle.selfplay.mcts import run_mcts
 from apad_puzzle.selfplay.network import PolicyValueNet
 
@@ -16,10 +16,10 @@ def test_run_mcts_preserves_env_state():
     assert (env.remaining_pieces == remaining_before).all()
 
 
-def test_root_children_are_legal_and_visited_consistently():
+def test_root_children_are_mrv_moves_and_visited_consistently():
     env = APADEnv(4, 14)
     env.reset()
-    legal_mask = env.action_masks()[RAW_ACTION]
+    legal_mask = mrv_mask(env)
 
     root, _ = run_mcts(env, PolicyValueNet(N_ACTIONS), n_simulations=30)
 

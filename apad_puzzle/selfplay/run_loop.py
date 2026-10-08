@@ -84,9 +84,9 @@ def load_checkpoint(path: str, network: PolicyValueNet, optimizer: torch.optim.O
 
 def run_loop(
     n_iterations: int = 100_000,
-    games_per_iter: int = 8,
-    n_simulations: int = 800,
-    train_steps_per_iter: int = 4,
+    games_per_iter: int = 16,
+    n_simulations: int = 100,
+    train_steps_per_iter: int = 8,
     batch_size: int = 64,
     lr: float = 1e-3,
     c_puct: float = 3.0,

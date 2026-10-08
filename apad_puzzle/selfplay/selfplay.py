@@ -5,8 +5,8 @@
 import numpy as np
 
 from apad_puzzle.envs.apad_env import APADEnv
-from apad_puzzle.selfplay.action_space import N_ACTIONS, RAW_ACTION
-from apad_puzzle.selfplay.mcts import run_mcts
+from apad_puzzle.selfplay.action_space import N_ACTIONS
+from apad_puzzle.selfplay.mcts import mrv_step, run_mcts
 from apad_puzzle.selfplay.network import PolicyValueNet, encode_obs
 
 
@@ -54,7 +54,7 @@ def self_play_game(
         trajectory.append((grid_onehot, remaining, pi))
 
         action = np.random.choice(N_ACTIONS, p=pi)
-        _, _, terminated, truncated, _ = env.step(int(RAW_ACTION[action]))
+        terminated, truncated = mrv_step(env, action)
 
     z = 1.0 if terminated else 0.0
     return [(grid_onehot, remaining, pi, z) for grid_onehot, remaining, pi in trajectory]
