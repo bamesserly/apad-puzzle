@@ -33,4 +33,4 @@ mppo_model*
 *.pth
 *.pkl
 *.h5
-checkpoints/
+runs/

@@ -6,6 +6,9 @@ network+optimizer periodically (overwriting one file -- the buffer itself
 isn't persisted, so a resumed run rebuilds it fresh via self-play); logs
 per-iteration metrics to a CSV and TensorBoard for later review/plotting.
 
+Everything a run writes goes in its own runs/<name>/ folder: config.json
+(git commit + run_loop args), latest.pt, best.pt, log.csv, TensorBoard events.
+
 Dates are sampled ourselves (random month/day passed to APADEnv) rather than
 via APADEnv()'s own internal randomization, so we can log which date was
 actually played -- APADEnv() picks a random date internally but never
@@ -14,9 +17,11 @@ plan's open decision.
 """
 
 import csv
+import json
 import multiprocessing as mp
 import os
 import random
+import subprocess
 import time
 from collections import deque
 from pathlib import Path
@@ -31,10 +36,7 @@ from apad_puzzle.selfplay.network import PolicyValueNet
 from apad_puzzle.selfplay.selfplay import self_play_game
 from apad_puzzle.selfplay.train import train_step
 
-LATEST_CHECKPOINT_PATH = Path("checkpoints/selfplay/latest.pt")
-BEST_CHECKPOINT_PATH = Path("checkpoints/selfplay/best.pt")
-LOG_PATH = Path("logs/selfplay_run.csv")
-TENSORBOARD_DIR = Path("logs/tensorboard")
+RUNS_DIR = Path("runs")
 
 
 def _worker_init() -> None:
@@ -52,13 +54,15 @@ def random_date() -> tuple[int, int]:
     return random.randint(1, 12), random.randint(1, 31)
 
 
-def next_run_name() -> str:
-    """Auto-incrementing, timestamped run id -- each launch gets its own
-    TensorBoard subfolder under TENSORBOARD_DIR, so restarts (e.g. after
-    changing hyperparameters) show up as separate, comparable, labeled runs
-    instead of blurring into one."""
-    existing = list(TENSORBOARD_DIR.glob("run*")) if TENSORBOARD_DIR.exists() else []
-    return f"run{len(existing) + 1:03d}_{time.strftime('%m%d-%H%M%S')}"
+def new_run_dir(args: dict) -> Path:
+    """Create runs/run00N_<timestamp>/ and record what produced it."""
+    n = len(list(RUNS_DIR.glob("run*"))) + 1
+    run_dir = RUNS_DIR / f"run{n:03d}_{time.strftime('%m%d-%H%M%S')}"
+    run_dir.mkdir(parents=True)
+    git_describe = ["git", "describe", "--always", "--dirty", "--exclude=*"]
+    commit = subprocess.check_output(git_describe, text=True).strip()
+    (run_dir / "config.json").write_text(json.dumps({"commit": commit, "args": args}, indent=2))
+    return run_dir
 
 
 def save_checkpoint(
@@ -96,6 +100,8 @@ def run_loop(
     eval_window: int = 20,
     resume_from: str | None = None,
 ) -> PolicyValueNet:
+    run_dir = Path(resume_from).parent if resume_from else new_run_dir(dict(locals()))
+    print(f"run folder: {run_dir}")
     network = PolicyValueNet(N_ACTIONS)
     optimizer = torch.optim.Adam(network.parameters(), lr=lr)
     start_iteration = 0
@@ -107,8 +113,7 @@ def run_loop(
     recent_wins: deque = deque(maxlen=eval_window)
     best_win_rate = -1.0
 
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    log_file = open(LOG_PATH, "a" if resume_from else "w", newline="")
+    log_file = open(run_dir / "log.csv", "a", newline="")
     log_writer = csv.writer(log_file)
     if not resume_from:
         log_writer.writerow(
@@ -118,9 +123,7 @@ def run_loop(
                 "win_rate", "iter_s", "elapsed_s",
             ]
         )
-    run_name = next_run_name()
-    print(f"tensorboard run: {run_name}")
-    tb_writer = SummaryWriter(log_dir=str(TENSORBOARD_DIR / run_name))
+    tb_writer = SummaryWriter(log_dir=str(run_dir))
 
     start_time = time.time()
     with mp.Pool(n_workers, initializer=_worker_init) as pool:
@@ -186,10 +189,10 @@ def run_loop(
             tb_writer.add_scalar("iter_seconds", iter_s, iteration)
 
             if (iteration + 1) % checkpoint_every == 0:
-                save_checkpoint(network, optimizer, iteration, LATEST_CHECKPOINT_PATH)
+                save_checkpoint(network, optimizer, iteration, run_dir / "latest.pt")
                 if win_rate > best_win_rate:
                     best_win_rate = win_rate
-                    save_checkpoint(network, optimizer, iteration, BEST_CHECKPOINT_PATH)
+                    save_checkpoint(network, optimizer, iteration, run_dir / "best.pt")
 
     log_file.close()
     tb_writer.close()
@@ -200,6 +203,9 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--resume_from", default=None, help="checkpoint path, e.g. checkpoints/selfplay/latest.pt")
-    args = parser.parse_args()
-    run_loop(resume_from=args.resume_from)
+    parser.add_argument("--resume_from", help="checkpoint path, e.g. runs/<name>/latest.pt")
+    resume_from = parser.parse_args().resume_from
+    config = {}
+    if resume_from:  # keep the original run's settings
+        config = json.loads(Path(resume_from).with_name("config.json").read_text())["args"]
+    run_loop(**config | {"resume_from": resume_from})
