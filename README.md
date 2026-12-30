@@ -93,10 +93,10 @@ Run the test suite:
 pytest                    # Run all tests
 pytest -v                 # Verbose output
 pytest -m "not slow"      # Skip slow tests
-pytest test_apad_env.py::TestBasicEnvironment  # Run specific test class
+pytest tests/test_apad_env.py::TestBasicEnvironment  # Run specific test class
 ```
 
-The test suite (`test_apad_env.py`) validates:
+The test suite (`tests/test_apad_env.py`) validates:
 - Environment initialization and grid structure
 - Piece placement, rotation, and chirality
 - Overlap detection and reset functionality
